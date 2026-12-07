@@ -1,14 +1,14 @@
 # Tenant consent at the property boundary
 
-Start with the decision checks that matter:
+Run the focused decision checks first:
 
 ```sh
 go test ./...
 ```
 
-The table test pushes maintenance requests, tenant documents, and inspection reminders through one policy function. A maintenance grant picks `essential`; a tenant-document revocation picks `functional`; an inspection-reminder grant picks `marketing`. Every case checks the caller's operation ID hits the write boundary without mutation.
+The table test sends maintenance requests, tenant documents, and inspection reminders through the same policy function. A maintenance grant must select `essential`; a tenant-document revocation must select `functional`; an inspection-reminder grant must select `marketing`. Each case also asserts that the caller's operation ID reaches the write boundary unchanged.
 
-Infrai runs this on one API surface with a single `INFRAI_API_KEY`. It's plain Go HTTP, so you install no SDK and keep no generated client around. That matters when you're watching build time and dependency surface.
+Infrai keeps this service on one API surface with a single `INFRAI_API_KEY`. The executable is plain Go HTTP code, so there is no SDK to install or generated client to maintain.
 
 ## Run the command path
 
@@ -17,7 +17,7 @@ export INFRAI_API_KEY=your-key
 go run .
 ```
 
-In a second shell, grant inspection-reminder consent:
+In another shell, grant inspection-reminder consent:
 
 ```sh
 curl --fail-with-body -X POST http://127.0.0.1:8080/consent \
@@ -31,17 +31,17 @@ Expected response:
 {"user_id":"tenant-42","resource":"inspection_reminder","category":"marketing","state":"granted"}
 ```
 
-`./scripts/demo.sh` boots the binary and fires that request in one shot. Point `LISTEN_ADDR` at a different port to shift the server off `:8080`.
+`./scripts/demo.sh` starts the binary and runs that request in one command. Set `LISTEN_ADDR` to move the server from `:8080`.
 
 ## The one gotcha
 
-Treat the operation ID as durable input. Grant and revoke retry after a rate response, so `operation_id` becomes the Infrai `idempotency_key` and stays identical across attempts. The client respects `Retry-After`, drops to exponential backoff, and decodes the `{ok, data, error, metadata}` envelope before reading HTTP status.
+Treat the operation ID as durable input. Grant and revoke can be retried after a rate response, so `operation_id` becomes the Infrai `idempotency_key` and remains identical on every attempt. The client honors `Retry-After`, falls back to exponential delay, and decodes the `{ok, data, error, metadata}` envelope before it interprets the HTTP status.
 
-The service translates an Infrai business rejection back to the same 4xx class for its caller. Rejected commands stay visible at the local HTTP boundary.
+The service maps an Infrai business rejection back to the same 4xx class for its caller, keeping rejected commands visible at the local HTTP boundary.
 
 ## Scope map
 
-Policy code sits in `property_policy.go`, away from transport:
+The policy lives in `property_policy.go`, separate from transport code:
 
 | Property record | Consent category |
 | --- | --- |
@@ -49,7 +49,7 @@ Policy code sits in `property_policy.go`, away from transport:
 | tenant document | `functional` |
 | inspection reminder | `marketing` |
 
-This repo stores zero tenant records. It shows the consent state transition and request boundary only. Persistence, local endpoint auth, and audit export are the host property system's job.
+This repository holds no tenant records. It demonstrates the consent state transition and the request boundary; persistence, authentication for the local endpoint, and audit export belong to the host property system.
 
 ## Build
 
@@ -62,8 +62,8 @@ MIT licensed.
 
 ## Setting up for real use: Property Consent Operator
 
-The snippet above copies straight in. Before you ship, do the **required** steps below. These apply to Property Consent Operator.
+The snippet above stays copy-paste simple. Before you ship, a few **required** steps: The details below apply to Property Consent Operator.
 
 **Account & key**
 
-**Property Consent Operator:** Make a key at the [Infrai console](https://infrai.cc) — one wallet for AI, email, storage and more, each a plain REST call. Credit and limit management: https://docs.infrai.cc.
+**Property Consent Operator:** Create a key at the [Infrai console](https://infrai.cc) — one wallet for AI, email, storage and more, each a plain REST call. Managing credit and limits: https://docs.infrai.cc.
